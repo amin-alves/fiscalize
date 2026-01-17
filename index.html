@@ -3,6 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <title>Fiscalize - Regulação e Saneamento</title>
+  <script src="https://unpkg.com/@supabase/supabase-js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    input { padding: 5px; margin: 5px 0; width: 250px; }
+    button { padding: 5px 10px; margin: 5px 5px 5px 0; }
+    #msg { color: red; margin-top: 10px; }
+    .login-container { border: 1px solid #ccc; padding: 15px; width: 300px; border-radius: 5px; }
+  </style>
 </head>
 
 <body>
@@ -17,6 +25,98 @@
     <li>Transporte Público</li>
   </ul>
 
-  <p>Sistema em construção.</p>
+  <h2>Login</h2>
+  <div class="login-container">
+    <input type="email" id="email" placeholder="Seu e-mail"><br>
+    <input type="password" id="senha" placeholder="Senha"><br>
+    <button onclick="login()">Entrar</button>
+    <button onclick="recuperar()">Esqueci a senha</button>
+    <p id="msg"></p>
+  </div>
+
+  <script>
+    // Conectar ao Supabase
+    const supabase = supabase.createClient(
+      "https://xvodqypopdiirdcytgxw.supabase.co",
+      "sb_publishable_fikOxt5wUvNqNfqpKYsvMA_NaQtPnG7"
+    );
+
+    // Função de login seguro
+    async function login() {
+      const email = document.getElementById("email").value;
+      const senha = document.getElementById("senha").value;
+
+      if (!email || !senha) {
+        document.getElementById("msg").innerText = "Informe e-mail e senha!";
+        return;
+      }
+
+      // Autenticação
+      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+        email: email,
+        password: senha
+      });
+
+      if (authError) {
+        document.getElementById("msg").innerText = "Login ou senha incorretos.";
+        return;
+      }
+
+      // Pega dados do usuário na tabela 'users'
+      const { data: userData, error: userError } = await supabase
+        .from('users')
+        .select('status, role')
+        .eq('id', authData.user.id)
+        .single();
+
+      if (userError || !userData) {
+        document.getElementById("msg").innerText = "Usuário não autorizado.";
+        await supabase.auth.signOut();
+        return;
+      }
+
+      // Verifica status
+      if (userData.status !== 'active') {
+        document.getElementById("msg").innerText = "Seu acesso está bloqueado.";
+        await supabase.auth.signOut();
+        return;
+      }
+
+      // Login permitido
+      document.getElementById("msg").style.color = "green";
+      document.getElementById("msg").innerText = `Login efetuado como ${userData.role}.`;
+
+      // Redireciona para área logada (dashboard)
+      document.body.innerHTML = `
+        <h1>Bem-vindo ao Fiscalize</h1>
+        <p>Área de fiscalização online. Perfil: ${userData.role}</p>
+        <button onclick="logout()">Sair</button>
+      `;
+    }
+
+    // Função de recuperação de senha (somente para usuários existentes)
+    async function recuperar() {
+      const email = document.getElementById("email").value;
+
+      if (!email) {
+        alert("Informe seu e-mail para recuperação.");
+        return;
+      }
+
+      const { data, error } = await supabase.auth.resetPasswordForEmail(email);
+
+      if (error) {
+        alert("Erro: usuário não encontrado ou e-mail inválido.");
+      } else {
+        alert("E-mail de recuperação enviado com sucesso.");
+      }
+    }
+
+    // Função logout
+    async function logout() {
+      await supabase.auth.signOut();
+      location.reload(); // Volta para a tela de login
+    }
+  </script>
 </body>
 </html>
